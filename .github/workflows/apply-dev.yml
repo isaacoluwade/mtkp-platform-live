@@ -1,0 +1,61 @@
+name: Apply (dev)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "environments/dev/**"
+      - "modules/platform-stack/**"
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: apply-dev
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: "1.7.5"
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_APPLY_DEV_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Download merged-PR plan artifact
+        uses: dawidd6/action-download-artifact@v3
+        with:
+          workflow: plan.yml
+          pr: ${{ github.event.head_commit.message && fromJSON(format('"{0}"', github.event.head_commit.message)) || '' }}
+          name: plan-dev-${{ github.event.number }}
+          path: environments/dev/
+        continue-on-error: true
+
+      - name: Terraform init
+        working-directory: environments/dev
+        run: terraform init
+
+      - name: Apply saved plan (or fresh plan if artifact missing)
+        working-directory: environments/dev
+        run: |
+          if [ -f plan.bin ]; then
+            echo "Applying saved plan from PR artifact"
+            terraform apply -auto-approve plan.bin
+          else
+            echo "No artifact found; planning + applying fresh (dev only)"
+            terraform apply -auto-approve
+          fi

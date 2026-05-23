@@ -1,0 +1,6 @@
+project         = "mtkp"
+environment     = "prod"
+region          = "us-east-1"
+vpc_cidr        = "10.30.0.0/16"
+cluster_version = "1.29"
+platform_domain = "mtkp.example.com"

@@ -1,0 +1,6 @@
+project         = "mtkp"
+environment     = "staging"
+region          = "us-east-1"
+vpc_cidr        = "10.20.0.0/16"
+cluster_version = "1.29"
+platform_domain = "staging.mtkp.example.com"

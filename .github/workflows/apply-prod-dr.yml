@@ -1,0 +1,58 @@
+name: Apply (prod-dr)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "environments/prod-dr/**"
+      - "modules/platform-stack/**"
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "PR whose plan artifact to apply"
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: apply-prod-dr
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: "1.7.5"
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: prod-dr
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_APPLY_PROD_DR_ROLE_ARN }}
+          aws-region: us-west-2
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Download merged-PR plan artifact
+        uses: dawidd6/action-download-artifact@v3
+        with:
+          workflow: plan.yml
+          pr: ${{ inputs.pr_number || github.event.number }}
+          name: plan-prod-dr-${{ inputs.pr_number || github.event.number }}
+          path: environments/prod-dr/
+
+      - name: Terraform init
+        working-directory: environments/prod-dr
+        run: terraform init
+
+      - name: Apply saved plan
+        working-directory: environments/prod-dr
+        run: terraform apply -auto-approve plan.bin

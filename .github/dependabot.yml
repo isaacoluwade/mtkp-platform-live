@@ -1,0 +1,38 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    reviewers:
+      - my-org/platform-team-leads
+
+  - package-ecosystem: terraform
+    directory: "/environments/dev"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: terraform
+    directory: "/environments/staging"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: terraform
+    directory: "/environments/prod"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    reviewers:
+      - my-org/platform-team-leads
+
+  - package-ecosystem: terraform
+    directory: "/environments/prod-dr"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    reviewers:
+      - my-org/platform-team-leads

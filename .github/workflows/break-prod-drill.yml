@@ -1,0 +1,102 @@
+name: Break-prod DR drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which environment to drill
+        type: choice
+        options: [staging, prod]
+        default: staging
+      duration_minutes:
+        description: How long to keep the primary unhealthy
+        type: number
+        default: 15
+  # Weekly automated drill in staging.
+  schedule:
+    - cron: "0 18 * * 3"  # Wednesday 18:00 UTC
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  TF_VERSION: "1.7.5"
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    # GitHub Environment with required reviewers on prod-drills.
+    environment: ${{ github.event_name == 'schedule' && 'staging-drills' || format('{0}-drills', github.event.inputs.environment) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.DRILL_ROLE_ARN }}
+          aws-region: ${{ (github.event_name == 'schedule' || github.event.inputs.environment == 'staging') && 'us-east-1' || 'us-east-1' }}
+
+      - name: Determine context
+        id: ctx
+        run: |
+          ENV="${{ github.event_name == 'schedule' && 'staging' || github.event.inputs.environment }}"
+          echo "env=$ENV" >> "$GITHUB_OUTPUT"
+          echo "Drilling: $ENV"
+          if [ "$ENV" = "prod" ]; then
+            echo "duration=${{ github.event.inputs.duration_minutes }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "duration=5" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure kubectl for ${{ steps.ctx.outputs.env }}
+        run: |
+          aws eks update-kubeconfig \
+            --name "mtkp-${{ steps.ctx.outputs.env }}" \
+            --region us-east-1
+
+      - name: Snapshot current state (pre-drill)
+        run: |
+          echo "## Pre-drill snapshot" | tee drill-report.md
+          date -u | tee -a drill-report.md
+          kubectl get nodes -o wide | tee -a drill-report.md
+
+      - name: Disable /healthz (force failover)
+        run: |
+          kubectl -n kube-system annotate ingress prod-healthz \
+            "alb.ingress.kubernetes.io/healthcheck-path=/break-on-purpose" \
+            --overwrite
+
+      - name: Wait for failover completion (~2 minutes)
+        run: sleep 150
+
+      - name: Hold for drill window
+        run: sleep "${{ steps.ctx.outputs.duration }}m"
+
+      - name: Restore /healthz
+        if: always()
+        run: |
+          kubectl -n kube-system annotate ingress prod-healthz \
+            "alb.ingress.kubernetes.io/healthcheck-path=/healthz" \
+            --overwrite
+
+      - name: Wait for failback
+        if: always()
+        run: sleep 150
+
+      - name: Post-drill verification
+        if: always()
+        run: |
+          echo "" | tee -a drill-report.md
+          echo "## Post-drill snapshot" | tee -a drill-report.md
+          date -u | tee -a drill-report.md
+          curl -sf "https://api.${{ steps.ctx.outputs.env }}.mtkp.example.com/healthz" \
+            | tee -a drill-report.md \
+            || (echo "WARN: /healthz still not green!" | tee -a drill-report.md; exit 1)
+
+      - name: Upload drill report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drill-report-${{ steps.ctx.outputs.env }}-${{ github.run_id }}
+          path: drill-report.md
+          retention-days: 90

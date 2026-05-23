@@ -1,0 +1,15 @@
+# Default — platform team owns everything.
+* @my-org/platform-team
+
+# Production environment files require senior approval.
+/environments/prod/         @my-org/platform-team-leads
+/environments/prod-dr/      @my-org/platform-team-leads
+
+# CI workflows — high blast radius if misconfigured.
+/.github/workflows/         @my-org/platform-team-leads
+
+# Bootstrap — touched once a quarter; senior approval.
+/scripts/bootstrap/         @my-org/platform-team-leads
+
+# Runbooks — anyone who's been on-call can review.
+/docs/runbooks/             @my-org/platform-team @my-org/sre-team

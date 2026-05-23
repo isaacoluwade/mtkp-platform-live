@@ -1,0 +1,30 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+plan.out
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraform.tfstate.lock.info
+
+# Bootstrap transient files
+scripts/bootstrap/*.plan
+scripts/bootstrap/*.bak
+scripts/bootstrap/terraform.tfstate*
+
+# Per-env tfvars that may contain secrets
+environments/*/secrets.auto.tfvars
+environments/*/secrets.auto.tfvars.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+# Internal review artifacts (pre-cert findings)
+REVIEW.md
