@@ -37,7 +37,7 @@ jobs:
           terraform_version: ${{ env.TF_VERSION }}
 
       - name: Download merged-PR plan artifact
-        uses: dawidd6/action-download-artifact@v3
+        uses: dawidd6/action-download-artifact@v21
         with:
           workflow: plan.yml
           pr: ${{ github.event.head_commit.message && fromJSON(format('"{0}"', github.event.head_commit.message)) || '' }}
