@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.DRILL_ROLE_ARN }}
           aws-region: ${{ (github.event_name == 'schedule' || github.event.inputs.environment == 'staging') && 'us-east-1' || 'us-east-1' }}
